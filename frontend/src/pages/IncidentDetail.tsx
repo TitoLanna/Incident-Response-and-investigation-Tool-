@@ -4,7 +4,7 @@ import {
   api, STATUSES, TRANSITIONS,
   type EventKind, type Evidence, type EvidenceKind, type Incident, type Status, type Task, type TimelineEvent,
 } from '../api'
-import { cap, duration, localTitle, utcDateTime, utcTime } from '../format'
+import { cap, duration, localTitle, utcDateTime, utcTime, reviewedWindowLabel } from '../format'
 import { useShell } from '../Shell'
 import { Avatar, ErrorNote, ME, Person, SeverityPill, StatusPill, cssVar, kindColor, sevColor } from '../ui'
 import { TaskItem } from './Dashboard'
@@ -154,7 +154,7 @@ export function IncidentDetail() {
 
           {tab === 'timeline' && (
             <>
-              <Composer inputRef={composerRef} evidence={evidence} onAdd={async (data) => { await api.addEvent(id, data); setEvents(await api.timeline(id)) }} />
+              <Composer key={id} inputRef={composerRef} evidence={evidence} onAdd={async (data) => { await api.addEvent(id, data); setEvents(await api.timeline(id)) }} />
               <section className="card">
                 {events.map((e) => (
                   <div key={e.id} className="event" style={cssVar('--c', kindColor[e.kind])}>
@@ -165,7 +165,7 @@ export function IncidentDetail() {
                         <span className="kind-tag">{e.kind.replace('_', ' ').toUpperCase()}</span>
                         <span className="muted" style={{ fontSize: 12 }}>by {e.author}</span>
                       </div>
-                      <div>{e.description}</div>
+                      <div className="event-description">{e.description}</div>
                       {e.evidence_id && evById.get(e.evidence_id) && (
                         <button className="ev-chip" onClick={() => setTab('evidence')}>{evById.get(e.evidence_id)!.name}</button>
                       )}
@@ -280,12 +280,23 @@ function Composer({ onAdd, evidence, inputRef }: {
   const [text, setText] = useState('')
   const [time, setTime] = useState('')
   const [evId, setEvId] = useState<string>('')
+  const [reviewStart, setReviewStart] = useState('')
+  const [reviewEnd, setReviewEnd] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!text.trim()) return
+    if (busy || !text.trim()) return
+    let description = text.trim()
+    try {
+      const reviewed = reviewedWindowLabel(reviewStart, reviewEnd)
+      if (reviewed) description += '\n' + reviewed
+      if (description.length > 5000) throw new Error('Keep the event description and reviewed window within 5,000 characters.')
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : String(error))
+      return
+    }
     let occurred_at: string | undefined
     if (time) {
       // HH:MM interpreted as today in UTC
@@ -296,8 +307,8 @@ function Composer({ onAdd, evidence, inputRef }: {
     }
     setBusy(true); setErr(null)
     try {
-      await onAdd({ kind, description: text, author: ME, occurred_at, evidence_id: evId ? Number(evId) : null })
-      setText(''); setTime(''); setEvId('')
+      await onAdd({ kind, description, author: ME, occurred_at, evidence_id: evId ? Number(evId) : null })
+      setText(''); setTime(''); setEvId(''); setReviewStart(''); setReviewEnd('')
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : String(e2))
     } finally {
@@ -321,7 +332,16 @@ function Composer({ onAdd, evidence, inputRef }: {
         <input className="input time" type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time (UTC), defaults to now" title="UTC — leave empty for now" />
         <button className="btn" disabled={busy || !text.trim()}>Add</button>
       </div>
-      {err && <div className="error" style={{ padding: '0 12px 12px' }}>{err}</div>}
+      <details className="review-window">
+        <summary>Reviewed time window ({reviewStart || reviewEnd ? 'draft' : 'optional'})</summary>
+        <p className="secondary">Record the UTC range you checked. Use Link evidence above to add a source.</p>
+        <div className="review-window-fields">
+          <label className="field"><span>Review start (UTC)</span><input className="input" type="datetime-local" value={reviewStart} onChange={(e) => setReviewStart(e.target.value)} /></label>
+          <label className="field"><span>Review end (UTC)</span><input className="input" type="datetime-local" value={reviewEnd} onChange={(e) => setReviewEnd(e.target.value)} /></label>
+          {(reviewStart || reviewEnd) && <button className="btn ghost sm" type="button" onClick={() => { setReviewStart(''); setReviewEnd(''); setErr(null) }}>Clear window</button>}
+        </div>
+      </details>
+      {err && <div role="alert" className="error" style={{ padding: '0 12px 12px' }}>{err}</div>}
     </form>
   )
 }

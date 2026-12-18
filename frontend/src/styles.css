@@ -201,6 +201,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .composer { display: flex; gap: 8px; padding: 12px; align-items: center; }
 .composer .select { width: 140px; }
 .composer .time { width: 110px; font-family: var(--mono); }
+.review-window { padding: 0 12px 12px; font-size: 13px; }
+.review-window summary { cursor: pointer; width: fit-content; color: var(--text-2); }
+.review-window p { margin: 8px 0; }
+.review-window-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.event-description { white-space: pre-line; overflow-wrap: anywhere; }
 .event { display: flex; gap: 14px; padding: 14px 16px; border-top: 1px solid var(--border); }
 .event:first-child { border-top: 0; }
 .event-time { width: 92px; flex: none; font: 13px var(--mono); color: var(--text-2); }

@@ -13,6 +13,27 @@ export function utcDateTime(iso: string): string {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${utcTime(iso, false)} UTC`
 }
 
+// datetime-local supplies wall-clock fields, so interpret them explicitly as UTC.
+export function reviewedWindowLabel(start: string, end: string): string | null {
+  if (!start && !end) return null
+  if (!start || !end) throw new Error('Enter both the review start and end in UTC.')
+  const parse = (value: string) => {
+    const d = new Date(value + ':00Z')
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) || !Number.isFinite(d.getTime()) || d.toISOString().slice(0, 16) !== value) {
+      throw new Error('Enter a valid date and time for both UTC fields.')
+    }
+    return d
+  }
+  const from = parse(start)
+  const to = parse(end)
+  if (to <= from) throw new Error('The review end must be after the start.')
+
+  if (start.slice(0, 10) === end.slice(0, 10)) {
+    return `Reviewed ${start.slice(0, 10)} ${utcTime(from.toISOString(), false)}–${utcTime(to.toISOString(), false)} UTC`
+  }
+  return `Reviewed ${utcDateTime(from.toISOString())} – ${utcDateTime(to.toISOString())}`
+}
+
 export function localTitle(iso: string): string {
   return `Local: ${new Date(iso).toLocaleString()}`
 }
