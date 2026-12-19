@@ -1,50 +1,5 @@
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-from sqlalchemy import create_engine
-
-from app import db as dbmod
-from app.main import app
 from app.seed import seed_if_empty
-
-
-@pytest.fixture()
-def client():
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    dbmod.Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-
-    def override():
-        s = Session()
-        try:
-            yield s
-        finally:
-            s.close()
-
-    app.dependency_overrides[dbmod.get_db] = override
-    # skip startup seeding against the real DB file
-    app.router.lifespan_context = _noop_lifespan
-    with TestClient(app) as c:
-        c.session_factory = Session
-        yield c
-    app.dependency_overrides.clear()
-
-
-from contextlib import asynccontextmanager  # noqa: E402
-
-
-@asynccontextmanager
-async def _noop_lifespan(_app):
-    yield
-
-
-def declare(client, **kw):
-    body = {"title": "Unusual MFA push volume", "severity": "SEV2", "commander": "Matthias Otoo", "tags": ["MFA", "mfa", " identity "]}
-    body.update(kw)
-    r = client.post("/api/incidents", json=body)
-    assert r.status_code == 201, r.text
-    return r.json()
+from conftest import declare  # noqa: F401
 
 
 def test_health(client):

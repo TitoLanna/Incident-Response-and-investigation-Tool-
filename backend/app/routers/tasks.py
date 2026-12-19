@@ -1,14 +1,15 @@
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from .. import models as m
 from .. import schemas as s
 from ..db import get_db
-from ..services import aware, incident_out, now, task_out
+from ..services import audit, aware, emit, incident_brief, incident_out, now, snapshot, task_out
+from ..webhooks import deliver_due, factory_for
 
 router = APIRouter(prefix="/api", tags=["tasks", "dashboard"])
 DB = Annotated[Session, Depends(get_db)]
@@ -27,16 +28,28 @@ def list_my_tasks(db: DB, assignee: str | None = None, include_done: bool = Fals
 
 
 @router.patch("/tasks/{task_id}", response_model=s.TaskOut)
-def update_task(task_id: int, payload: s.TaskUpdate, db: DB):
+def update_task(task_id: int, payload: s.TaskUpdate, db: DB, background: BackgroundTasks):
     task = db.get(m.Task, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
-    data = payload.model_dump(exclude_unset=True)
-    if "status" in data:
+    before = snapshot(task)
+    data = payload.model_dump(exclude_unset=True, exclude={"actor"})
+    if "status" in data and data["status"] != task.status:
         task.completed_at = now() if data["status"] == m.TaskStatus.done else None
     for key, value in data.items():
         setattr(task, key, value)
+    entry = audit(db, payload.actor, "update", task, before=before)
+    queued = 0
+    if entry is not None:
+        queued = emit(
+            db,
+            "task.updated",
+            {"incident": incident_brief(task.incident), "task_id": task.id, "title": task.title, "status": task.status.value,
+             "assignee": task.assignee, "changed": sorted(entry.after or {}), "actor": payload.actor},
+        )
     db.commit()
+    if queued:
+        background.add_task(deliver_due, factory_for(db))
     db.refresh(task)
     return task_out(task)
 

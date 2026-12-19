@@ -31,6 +31,7 @@ Rules:
 - All times are UTC, ISO 8601, with an offset (`Z` or `+00:00`). Display in UTC.
 - Incident references look like `INC-0042`. IDs in URLs are numeric.
 - Evidence is append-only: it can be annotated or superseded, never deleted.
+- Write requests carry an `actor` (who did it); every change is recorded in the audit log.
 - Errors use FastAPI's shape: `{"detail": "..."}` with 404, 409 (bad state move) or 422.
 
 ## Running and testing

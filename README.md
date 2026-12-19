@@ -37,6 +37,24 @@ Tests: `cd backend && pytest`.
 | `CASEFILE_DATABASE_URL` | `sqlite:///./casefile.db` | e.g. `postgresql+psycopg://user:pass@host/db` (install `.[postgres]`) |
 | `CASEFILE_CORS_ORIGINS` | `["http://localhost:5173"]` | JSON list |
 | `CASEFILE_SEED_DEMO_DATA` | `true` | Set `false` outside local dev |
+| `CASEFILE_EVIDENCE_DIR` | `./evidence_store` | Where uploaded evidence files are kept (write-once) |
+| `CASEFILE_MAX_UPLOAD_MB` | `25` | Largest evidence upload |
+| `CASEFILE_UPDATE_BYPASS_ACTORS` | `[]` | JSON list of names allowed to publish an update without approvals; empty = the incident commander |
+| `CASEFILE_ANTHROPIC_API_KEY` | unset | Turns on AI summary drafts via the Claude API. Unset = local extractive summaries, no data leaves the server |
+| `CASEFILE_AI_MODEL` | `claude-sonnet-5-5` | Model for AI summary drafts |
+| `CASEFILE_WEBHOOK_ALLOW_PRIVATE_TARGETS` | `false` | Allow webhooks to private/local addresses (local testing only) |
+
+### MCP server for AI assistants
+
+A read-only MCP server lets Claude (or any MCP client) look up incidents, timelines,
+evidence and reviews:
+
+```bash
+cd backend && pip install -e ".[mcp]"
+python -m app.mcp_server   # stdio; point your MCP client at this command
+```
+
+The full endpoint list is in [`docs/api-contract.md`](docs/api-contract.md).
 
 ## API
 

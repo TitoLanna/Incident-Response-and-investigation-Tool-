@@ -14,3 +14,7 @@ dist/
 .DS_Store
 .vscode/
 .idea/
+
+# Evidence files uploaded in local dev
+backend/evidence_store/
+*.egg-info/
