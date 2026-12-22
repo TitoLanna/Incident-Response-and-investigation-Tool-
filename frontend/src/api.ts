@@ -73,6 +73,29 @@ export interface Task {
   overdue: boolean
 }
 
+export interface AuditEntry {
+  id: number
+  at: string
+  actor: string
+  action: string
+  entity_type: string
+  entity_id: number | null
+  incident_id: number | null
+  before: Record<string, unknown> | null
+  after: Record<string, unknown> | null
+}
+
+export interface IncidentLink {
+  id: number
+  kind: string
+  direction: string
+  label: string
+  incident: Pick<Incident, 'id' | 'reference' | 'title' | 'severity' | 'status' | 'commander'>
+  note: string
+  created_by: string
+  created_at: string
+}
+
 export interface Dashboard {
   stats: {
     open_incidents: number
@@ -133,6 +156,10 @@ export const api = {
     request<Incident>('/incidents', { method: 'POST', body: body(data) }),
   updateIncident: (id: number, data: Partial<Pick<Incident, 'title' | 'severity' | 'status' | 'summary' | 'commander' | 'tags'>> & { actor: string }) =>
     request<Incident>(`/incidents/${id}`, { method: 'PATCH', body: body(data) }),
+  audit: (id: number, signal?: AbortSignal) =>
+    request<AuditEntry[]>(`/incidents/${id}/audit?limit=100`, { signal }),
+  links: (id: number, signal?: AbortSignal) =>
+    request<IncidentLink[]>(`/incidents/${id}/links`, { signal }),
   timeline: (id: number) => request<TimelineEvent[]>(`/incidents/${id}/timeline`),
   addEvent: (id: number, data: { kind: EventKind; description: string; author: string; occurred_at?: string; evidence_id?: number | null }) =>
     request<TimelineEvent>(`/incidents/${id}/timeline`, { method: 'POST', body: body(data) }),

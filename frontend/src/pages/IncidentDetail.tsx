@@ -8,8 +8,9 @@ import { cap, duration, localTitle, utcDateTime, utcTime, reviewedWindowLabel } 
 import { useShell } from '../Shell'
 import { Avatar, ErrorNote, ME, Person, SeverityPill, StatusPill, cssVar, kindColor, sevColor } from '../ui'
 import { TaskItem } from './Dashboard'
+import { HistoryPanel, RelatedIncidentsPanel } from './CaseContext'
 
-type Tab = 'timeline' | 'evidence' | 'tasks' | 'summary'
+type Tab = 'timeline' | 'evidence' | 'tasks' | 'summary' | 'history' | 'related'
 const KINDS: EventKind[] = ['action', 'finding', 'communication', 'detection', 'note']
 const EV_KINDS: EvidenceKind[] = ['log', 'file', 'screenshot', 'ioc', 'url', 'other']
 
@@ -48,6 +49,11 @@ function Hash({ value }: { value: string | null }) {
 
 export function IncidentDetail() {
   const id = Number(useParams().id)
+  // A case change unmounts the old workspace, including pending request results.
+  return <IncidentWorkspace key={id} id={id} />
+}
+
+function IncidentWorkspace({ id }: { id: number }) {
   const { setCrumbs } = useShell()
   const [incident, setIncident] = useState<Incident | null>(null)
   const [events, setEvents] = useState<TimelineEvent[]>([])
@@ -145,7 +151,7 @@ export function IncidentDetail() {
       <div className="cols">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
           <nav className="tabs" role="tablist">
-            {([['timeline', 'Timeline', events.length], ['evidence', 'Evidence', evidence.length], ['tasks', 'Tasks', tasks.length], ['summary', 'Summary', null]] as const).map(([k, l, n]) => (
+            {([['timeline', 'Timeline', events.length], ['evidence', 'Evidence', evidence.length], ['tasks', 'Tasks', tasks.length], ['summary', 'Summary', null], ['history', 'History', null], ['related', 'Related incidents', null]] as const).map(([k, l, n]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
                 {l}{n !== null && <small>{n}</small>}
               </button>
@@ -208,6 +214,9 @@ export function IncidentDetail() {
           )}
 
           {tab === 'tasks' && <TasksTab tasks={tasks} onChange={async () => setTasks(await api.tasks(id))} incidentId={id} />}
+
+          {tab === 'history' && <HistoryPanel incidentId={id} />}
+          {tab === 'related' && <RelatedIncidentsPanel incidentId={id} />}
 
           {tab === 'summary' && (
             <section className="card summary">
