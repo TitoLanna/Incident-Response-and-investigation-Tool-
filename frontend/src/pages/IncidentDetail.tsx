@@ -9,6 +9,7 @@ import { useShell } from '../Shell'
 import { Avatar, ErrorNote, ME, Person, SeverityPill, StatusPill, cssVar, kindColor, sevColor } from '../ui'
 import { TaskItem } from './Dashboard'
 import { HistoryPanel, RelatedIncidentsPanel } from './CaseContext'
+import { EvidenceIntegrity } from './EvidenceIntegrity'
 
 type Tab = 'timeline' | 'evidence' | 'tasks' | 'summary' | 'history' | 'related'
 const KINDS: EventKind[] = ['action', 'finding', 'communication', 'detection', 'note']
@@ -186,15 +187,16 @@ function IncidentWorkspace({ id }: { id: number }) {
           {tab === 'evidence' && (
             <section className="card">
               <div className="card-head"><h3>Evidence</h3><span className="muted" style={{ fontSize: 12 }}>Append-only — items can be superseded, never deleted</span><button className="btn sm" onClick={() => setSheet(true)}>Add evidence</button></div>
+              <p className="context-note secondary">Verification compares the stored file with its recorded hash. It does not establish collection identity or authenticity. Results reflect this view only.</p>
               <table className="table">
-                <thead><tr><th>Name</th><th>Kind</th><th>Source</th><th>SHA-256</th><th>Collected by</th><th>Collected at</th><th /></tr></thead>
+                <thead><tr><th>Name</th><th>Kind</th><th>Source</th><th>SHA-256 / integrity</th><th>Collected by</th><th>Collected at</th><th /></tr></thead>
                 <tbody>
                   {evidence.map((ev) => (
                     <tr key={ev.id} className={ev.superseded ? 'superseded' : ''} style={{ cursor: 'default' }} title={ev.notes || undefined}>
                       <td className="mono" style={{ color: 'var(--text)' }}>{ev.name}{ev.superseded && <span className="muted"> (superseded)</span>}</td>
                       <td><span className="chip">{ev.kind}</span></td>
                       <td className="secondary">{ev.source || '—'}</td>
-                      <td><Hash value={ev.sha256} /></td>
+                      <td><div className="evidence-hash-cell"><Hash value={ev.sha256} /><EvidenceIntegrity key={`${id}:${ev.id}:${ev.sha256}`} evidence={ev} /></div></td>
                       <td className="secondary">{ev.collected_by}</td>
                       <td className="mono secondary" title={localTitle(ev.collected_at)}>{utcDateTime(ev.collected_at)}</td>
                       <td>

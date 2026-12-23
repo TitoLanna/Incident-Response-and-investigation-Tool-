@@ -260,3 +260,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .context-panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .audit-key-changes { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--text); font-size: 13px; }
 .audit-key-changes b { text-transform: capitalize; }
+
+/* Integrity is a point-in-time hash check, not a custody/authenticity claim. */
+.evidence-hash-cell { display: grid; gap: 6px; padding: 8px 0; min-width: 138px; }
+.integrity-control { display: grid; gap: 4px; justify-items: start; }
+.integrity-button { margin-left: -6px; }
+.integrity-note { font-size: 12px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; max-width: 190px; }
+.integrity-match { color: var(--st-resolved); }
+.integrity-warning { color: var(--sev2); }
+.integrity-time { display: block; margin-top: 4px; font-size: 11px; }

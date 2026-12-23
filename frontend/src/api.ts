@@ -59,6 +59,17 @@ export interface Evidence {
   collected_at: string
   notes: string
   superseded: boolean
+  has_file: boolean
+  size_bytes: number | null
+  content_type: string | null
+}
+
+export interface EvidenceVerifyResult {
+  evidence_id: number
+  sha256: string
+  computed_sha256: string | null
+  intact: boolean
+  detail: string
 }
 
 export interface Task {
@@ -166,6 +177,8 @@ export const api = {
   evidence: (id: number) => request<Evidence[]>(`/incidents/${id}/evidence`),
   addEvidence: (id: number, data: { name: string; kind: EvidenceKind; source: string; sha256?: string | null; collected_by: string; notes: string }) =>
     request<Evidence>(`/incidents/${id}/evidence`, { method: 'POST', body: body(data) }),
+  verifyEvidence: (id: number, evidenceId: number, signal?: AbortSignal) =>
+    request<EvidenceVerifyResult>(`/incidents/${id}/evidence/${evidenceId}/verify`, { method: 'POST', signal }),
   annotateEvidence: (id: number, evidenceId: number, data: { notes?: string; superseded?: boolean }) =>
     request<Evidence>(`/incidents/${id}/evidence/${evidenceId}`, { method: 'PATCH', body: body(data) }),
   tasks: (id: number) => request<Task[]>(`/incidents/${id}/tasks`),

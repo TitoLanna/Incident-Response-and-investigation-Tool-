@@ -4,6 +4,7 @@ cd "$(dirname "$0")/../.."
 repo="$PWD"
 python_bin="${CASEFILE_TEST_PYTHON:-python}"
 tmp="$(mktemp -d)"
+mkdir -p "$tmp/evidence"
 bp= fp=
 cleanup() {
   [ -z "$bp" ] || kill "$bp" 2>/dev/null || true
@@ -33,6 +34,7 @@ for _ in {1..30}; do
   if ! kill -0 "$bp" "$fp" 2>/dev/null; then cat "$tmp/api.log" "$tmp/ui.log"; exit 1; fi
   if curl -fs http://127.0.0.1:8000/api/health >/dev/null && curl -fs http://127.0.0.1:5173/api/health >/dev/null; then
     CASEFILE_DISPOSABLE_SMOKE=yes node tests/case-context.smoke.mjs
+    CASEFILE_DISPOSABLE_SMOKE=yes CASEFILE_SMOKE_EVIDENCE_DIR="$tmp/evidence" node tests/evidence-integrity.smoke.mjs
     exit
   fi
   sleep 1

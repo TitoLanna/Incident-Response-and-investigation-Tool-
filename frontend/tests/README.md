@@ -17,3 +17,9 @@ Optionally set `CASEFILE_TEST_CHROMIUM` to an existing Chromium executable.
 Checks: real audit history and change values, directional link labels and
 navigation, future action type fallback, API errors and retries, empty states,
 and rejecting late responses after a case switch. No external API is needed.
+
+Evidence integrity checks upload uniquely generated synthetic text files in the
+disposable evidence directory, then alter/remove only those fixtures to check
+real API match, mismatch and missing-file states. They also cover metadata-only
+evidence, API failure and retry, unexpected evidence IDs, and stale responses
+across case switches. Never point the script at real evidence.
