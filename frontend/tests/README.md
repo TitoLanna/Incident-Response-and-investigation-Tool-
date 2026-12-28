@@ -23,3 +23,10 @@ disposable evidence directory, then alter/remove only those fixtures to check
 real API match, mismatch and missing-file states. They also cover metadata-only
 evidence, API failure and retry, unexpected evidence IDs, and stale responses
 across case switches. Never point the script at real evidence.
+
+The upload smoke tests exercise the actual browser file picker and multipart
+endpoint, check the stored bytes and server-calculated SHA-256, verify the new
+record, reload for persistence, test empty and oversized file handling and
+metadata-only entry, and simulate an ambiguous write response to ensure the
+form blocks a duplicate retry. Modal focus and a pending-write close guard are
+also checked. All inputs are synthetic.

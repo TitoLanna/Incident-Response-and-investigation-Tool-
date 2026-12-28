@@ -269,3 +269,30 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .integrity-match { color: var(--st-resolved); }
 .integrity-warning { color: var(--sev2); }
 .integrity-time { display: block; margin-top: 4px; font-size: 11px; }
+
+/* File entry uses a native modal so keyboard focus stays in the evidence sheet. */
+.evidence-sheet { margin: 0 0 0 auto; left: auto; max-width: 100vw; max-height: 100dvh; height: 100dvh; padding: 0; border: 0; border-left: 1px solid var(--border); color: var(--text); }
+.evidence-sheet:not([open]) { display: none; }
+.evidence-sheet::backdrop { background: rgb(5 8 12 / 62%); }
+.evidence-sheet > form { min-height: 0; height: 100%; display: flex; flex-direction: column; }
+.evidence-form-fields { border: 0; margin: 0; min-width: 0; flex: 1; overflow: auto; }
+.evidence-mode { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; }
+.evidence-mode legend { font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
+.evidence-mode label { flex: 1; display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 8px; cursor: pointer; }
+.evidence-mode label.selected { border-color: var(--accent); background: var(--bg-raised); }
+.evidence-mode input { accent-color: var(--accent); }
+.evidence-upload-box { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; background: var(--bg-raised); }
+.evidence-upload-box p { margin: 0; font-size: 12px; }
+.evidence-file-input { max-width: 100%; }
+.evidence-file-input::file-selector-button { border: 1px solid var(--border); background: var(--bg-surface); color: var(--text); border-radius: 4px; padding: 4px 8px; margin-right: 6px; cursor: pointer; }
+.evidence-selected { overflow-wrap: anywhere; font-size: 12px; }
+.evidence-form-message { margin: 0; padding: 8px 24px; }
+.evidence-file-size { font-family: var(--sans); font-size: 11px; margin-top: 4px; }
+
+/* Long uploaded filenames and source labels must not hide the row actions. */
+.evidence-table-scroll { overflow-x: auto; max-width: 100%; }
+.evidence-table { table-layout: fixed; min-width: 790px; }
+.evidence-table th, .evidence-table td { padding-left: 8px; padding-right: 8px; white-space: normal; overflow-wrap: anywhere; }
+.evidence-table th:first-child, .evidence-table td:first-child { padding-left: 16px; }
+.evidence-table .evidence-hash-cell { min-width: 0; }
+.evidence-table .btn.ghost.sm { padding-left: 5px; padding-right: 5px; }

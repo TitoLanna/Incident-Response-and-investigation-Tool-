@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
-  api, STATUSES, TRANSITIONS,
+  api, ApiError, STATUSES, TRANSITIONS,
   type EventKind, type Evidence, type EvidenceKind, type Incident, type Status, type Task, type TimelineEvent,
 } from '../api'
 import { cap, duration, localTitle, utcDateTime, utcTime, reviewedWindowLabel } from '../format'
@@ -66,6 +66,7 @@ function IncidentWorkspace({ id }: { id: number }) {
   const [sheet, setSheet] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const composerRef = useRef<HTMLInputElement>(null)
+  const addEvidenceRef = useRef<HTMLButtonElement>(null)
 
   const load = useCallback(async () => {
     try {
@@ -85,13 +86,13 @@ function IncidentWorkspace({ id }: { id: number }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (e.key === 'e' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) && !e.metaKey && !e.ctrlKey) {
+      if (!sheet && e.key === 'e' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) && !e.metaKey && !e.ctrlKey) {
         e.preventDefault(); setTab('timeline'); setTimeout(() => composerRef.current?.focus(), 0)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [sheet])
 
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2500) }
 
@@ -186,14 +187,17 @@ function IncidentWorkspace({ id }: { id: number }) {
 
           {tab === 'evidence' && (
             <section className="card">
-              <div className="card-head"><h3>Evidence</h3><span className="muted" style={{ fontSize: 12 }}>Append-only — items can be superseded, never deleted</span><button className="btn sm" onClick={() => setSheet(true)}>Add evidence</button></div>
+              <div className="card-head"><h3>Evidence</h3><span className="muted" style={{ fontSize: 12 }}>Append-only — items can be superseded, never deleted</span><button ref={addEvidenceRef} className="btn sm" onClick={() => setSheet(true)}>Add evidence</button></div>
               <p className="context-note secondary">Verification compares the stored file with its recorded hash. It does not establish collection identity or authenticity. Results reflect this view only.</p>
-              <table className="table">
+              <div className="evidence-table-scroll" tabIndex={0} role="region" aria-label="Evidence records">
+              <table className="table evidence-table">
+                <colgroup><col style={{ width: '19%' }} /><col style={{ width: '8%' }} /><col style={{ width: '13%' }} /><col style={{ width: '20%' }} /><col style={{ width: '13%' }} /><col style={{ width: '15%' }} /><col style={{ width: '12%' }} /></colgroup>
                 <thead><tr><th>Name</th><th>Kind</th><th>Source</th><th>SHA-256 / integrity</th><th>Collected by</th><th>Collected at</th><th /></tr></thead>
                 <tbody>
                   {evidence.map((ev) => (
                     <tr key={ev.id} className={ev.superseded ? 'superseded' : ''} style={{ cursor: 'default' }} title={ev.notes || undefined}>
-                      <td className="mono" style={{ color: 'var(--text)' }}>{ev.name}{ev.superseded && <span className="muted"> (superseded)</span>}</td>
+                      <td className="mono" style={{ color: 'var(--text)' }}><span>{ev.name}</span>{ev.superseded && <span className="muted"> (superseded)</span>}
+                        {ev.has_file && ev.size_bytes !== null && <div className="evidence-file-size secondary">{fileSize(ev.size_bytes)} · Stored file</div>}</td>
                       <td><span className="chip">{ev.kind}</span></td>
                       <td className="secondary">{ev.source || '—'}</td>
                       <td><div className="evidence-hash-cell"><Hash value={ev.sha256} /><EvidenceIntegrity key={`${id}:${ev.id}:${ev.sha256}`} evidence={ev} /></div></td>
@@ -211,6 +215,7 @@ function IncidentWorkspace({ id }: { id: number }) {
                   ))}
                 </tbody>
               </table>
+              </div>
               {!evidence.length && <div className="empty">No evidence collected yet.</div>}
             </section>
           )}
@@ -276,7 +281,18 @@ function IncidentWorkspace({ id }: { id: number }) {
         </aside>
       </div>
 
-      {sheet && <EvidenceSheet onClose={() => setSheet(false)} onSave={async (data) => { await api.addEvidence(id, data); setEvidence(await api.evidence(id)); setSheet(false); flash('Evidence added') }} />}
+      {sheet && <EvidenceSheet onClose={() => setSheet(false)} onSave={async (data, file) => {
+        const saved = file ? await api.uploadEvidence(id, file, data) : await api.addEvidence(id, data)
+        // Use the confirmed POST result instead of refreshing and risking a duplicate
+        // upload if the write succeeded but the follow-up GET failed.
+        if (saved.incident_id !== id || !Number.isInteger(saved.id) ||
+          (file && (!saved.has_file || !/^[a-f0-9]{64}$/.test(saved.sha256 ?? '') || saved.size_bytes !== file.size))) {
+          throw new Error('Unexpected save response')
+        }
+        setEvidence((current) => [...current.filter((ev) => ev.id !== saved.id), saved])
+        setSheet(false)
+        flash(file ? 'File stored. SHA-256 recorded.' : 'Evidence added')
+      }} returnFocus={addEvidenceRef} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </>
   )
@@ -393,30 +409,92 @@ function TasksTab({ tasks, onChange, incidentId }: { tasks: Task[]; onChange: ()
   )
 }
 
-function EvidenceSheet({ onClose, onSave }: { onClose: () => void; onSave: (d: { name: string; kind: EvidenceKind; source: string; sha256: string | null; collected_by: string; notes: string }) => Promise<void> }) {
-  const [f, setF] = useState({ name: '', kind: 'log' as EvidenceKind, source: '', sha256: '', notes: '' })
+function fileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
+}
+
+type EvidenceDraft = { name: string; kind: EvidenceKind; source: string; sha256: string | null; collected_by: string; notes: string }
+
+function EvidenceSheet({ onClose, onSave, returnFocus }: {
+  onClose: () => void
+  onSave: (data: EvidenceDraft, file: File | null) => Promise<void>
+  returnFocus: React.RefObject<HTMLButtonElement | null>
+}) {
+  const [mode, setMode] = useState<'file' | 'metadata'>('file')
+  const [file, setFile] = useState<File | null>(null)
+  const [f, setF] = useState({ name: '', kind: 'file' as EvidenceKind, source: '', sha256: '', notes: '' })
   const [err, setErr] = useState<string | null>(null)
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value })
+  const [busy, setBusy] = useState(false)
+  const [uncertain, setUncertain] = useState(false)
+  const submitting = useRef(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((old) => ({ ...old, [k]: e.target.value }))
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    const panel = dialog.current
+    const trigger = returnFocus.current
+    panel?.showModal()
+    return () => { panel?.close(); trigger?.focus() }
+  }, [returnFocus])
+  function changeMode(next: 'file' | 'metadata') {
+    if (next === mode) return
+    setMode(next); setFile(null); setErr(null)
+    setF((old) => ({ ...old, name: '', kind: next === 'file' ? 'file' : 'log', sha256: '' }))
+  }
+
   return (
-    <form className="sheet" onSubmit={async (e) => {
-      e.preventDefault()
-      try { await onSave({ ...f, sha256: f.sha256.trim() || null, collected_by: ME }) } catch (e2) { setErr(e2 instanceof Error ? e2.message : String(e2)) }
-    }}>
-      <div className="modal-head"><h2>Add evidence</h2><p>Recorded as collected by {ME}, now. Evidence can't be deleted once added.</p></div>
-      <div className="modal-body" style={{ flex: 1, overflow: 'auto' }}>
-        <label className="field"><span>Name</span><input className="input" required value={f.name} onChange={set('name')} placeholder="auth-success-export.csv" autoFocus /></label>
-        <label className="field"><span>Kind</span><select className="select" value={f.kind} onChange={set('kind')}>{EV_KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
-        <label className="field"><span>Source</span><input className="input" value={f.source} onChange={set('source')} placeholder="Where it came from" /></label>
-        <label className="field"><span>SHA-256</span><input className="input mono" value={f.sha256} onChange={set('sha256')} placeholder="64 hex characters (optional)" pattern="[0-9a-fA-F]{64}" /></label>
-        <label className="field"><span>Notes</span><textarea className="textarea" value={f.notes} onChange={set('notes')} /></label>
-        {err && <span className="error">{err}</span>}
-      </div>
-      <div className="modal-foot"><span className="grow" /><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn primary">Add evidence</button></div>
-    </form>
+    <dialog ref={dialog} className="sheet evidence-sheet" aria-labelledby="evidence-sheet-title"
+      onCancel={(e) => { e.preventDefault(); if (!submitting.current) onClose() }}
+      onKeyDown={(e) => e.stopPropagation()}>
+      <form onSubmit={async (e) => {
+        e.preventDefault()
+        if (submitting.current || uncertain) return
+        setErr(null)
+        if (!f.name.trim()) { setErr('Enter an evidence name.'); return }
+        if (mode === 'file' && (!file || !file.size)) { setErr('Choose a non-empty file.'); return }
+        submitting.current = true; setBusy(true)
+        try {
+          await onSave({ ...f, name: f.name.trim(), sha256: mode === 'metadata' ? f.sha256.trim() || null : null, collected_by: ME }, mode === 'file' ? file : null)
+        } catch (e2) {
+          // A network/server failure may follow a successful append. Do not retry
+          // an ambiguous write without reviewing the case.
+          if (e2 instanceof ApiError && [400, 401, 403, 404, 413, 422].includes(e2.status)) {
+            setErr(e2.message)
+          } else {
+            setErr('Save could not be confirmed. Close and reload the case to check whether evidence was added before retrying.')
+            setUncertain(true)
+          }
+        } finally {
+          submitting.current = false; setBusy(false)
+        }
+      }}>
+        <div className="modal-head"><h2 id="evidence-sheet-title">Add evidence</h2><p>Recorded as collected by {ME}, now. Evidence can't be deleted once added.</p></div>
+        <fieldset className="modal-body evidence-form-fields" disabled={busy || uncertain}>
+          <fieldset className="evidence-mode">
+            <legend>Evidence entry</legend>
+            <label className={mode === 'file' ? 'selected' : ''}><input type="radio" name="evidence-mode" checked={mode === 'file'} onChange={() => changeMode('file')} /> Upload file</label>
+            <label className={mode === 'metadata' ? 'selected' : ''}><input type="radio" name="evidence-mode" checked={mode === 'metadata'} onChange={() => changeMode('metadata')} /> Metadata only</label>
+          </fieldset>
+          {mode === 'file' && <div className="evidence-upload-box">
+            <label className="field"><span>Evidence file</span><input required className="input evidence-file-input" type="file" onChange={(e) => {
+              const next = e.target.files?.[0] ?? null
+              setFile(next); setErr(null)
+              setF((old) => ({ ...old, name: next ? next.name.slice(0, 255) : '' }))
+            }} /></label>
+            {file && <div className="evidence-selected secondary" role="status">{file.name} · {fileSize(file.size)}</div>}
+            <p className="secondary">The server computes SHA-256 from the stored bytes. Use synthetic files only in this preview.</p>
+          </div>}
+          <label className="field"><span>Name</span><input className="input" required maxLength={255} value={f.name} onChange={set('name')} placeholder="auth-success-export.csv" /></label>
+          <label className="field"><span>Kind</span><select className="select" value={f.kind} onChange={set('kind')}>{EV_KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
+          <label className="field"><span>Source</span><input className="input" maxLength={255} value={f.source} onChange={set('source')} placeholder="Where it came from" /></label>
+          {mode === 'metadata' && <label className="field"><span>SHA-256 (optional, supplied by analyst)</span><input className="input mono" value={f.sha256} onChange={set('sha256')} placeholder="64 hex characters" pattern="[0-9a-fA-F]{64}" /></label>}
+          <label className="field"><span>Notes</span><textarea className="textarea" value={f.notes} onChange={set('notes')} /></label>
+        </fieldset>
+        {err && <p className="evidence-form-message error" role="alert">{err}</p>}
+        {busy && <p className="evidence-form-message secondary" role="status">{mode === 'file' ? 'Uploading and hashing file…' : 'Saving evidence…'}</p>}
+        <div className="modal-foot"><span className="grow" /><button type="button" className="btn" onClick={onClose} disabled={busy}>{uncertain ? 'Close' : 'Cancel'}</button><button className="btn primary" disabled={busy || uncertain}>{busy ? 'Saving…' : mode === 'file' ? 'Upload evidence' : 'Add evidence'}</button></div>
+      </form>
+    </dialog>
   )
 }

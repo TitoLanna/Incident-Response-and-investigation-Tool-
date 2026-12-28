@@ -129,10 +129,12 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-  })
+  const headers = new Headers(init?.headers)
+  // The browser must supply the multipart boundary for a FormData upload.
+  if (!(init?.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+  const res = await fetch(`/api${path}`, { ...init, headers })
   if (!res.ok) {
     let msg = res.statusText
     try {
@@ -177,6 +179,12 @@ export const api = {
   evidence: (id: number) => request<Evidence[]>(`/incidents/${id}/evidence`),
   addEvidence: (id: number, data: { name: string; kind: EvidenceKind; source: string; sha256?: string | null; collected_by: string; notes: string }) =>
     request<Evidence>(`/incidents/${id}/evidence`, { method: 'POST', body: body(data) }),
+  uploadEvidence: (id: number, file: File, data: { name: string; kind: EvidenceKind; source: string; collected_by: string; notes: string }) => {
+    const form = new FormData()
+    form.append('file', file)
+    for (const key of ['name', 'kind', 'source', 'collected_by', 'notes'] as const) form.append(key, data[key])
+    return request<Evidence>(`/incidents/${id}/evidence/upload`, { method: 'POST', body: form })
+  },
   verifyEvidence: (id: number, evidenceId: number, signal?: AbortSignal) =>
     request<EvidenceVerifyResult>(`/incidents/${id}/evidence/${evidenceId}/verify`, { method: 'POST', signal }),
   annotateEvidence: (id: number, evidenceId: number, data: { notes?: string; superseded?: boolean }) =>

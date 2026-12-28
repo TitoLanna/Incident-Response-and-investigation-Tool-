@@ -35,6 +35,7 @@ for _ in {1..30}; do
   if curl -fs http://127.0.0.1:8000/api/health >/dev/null && curl -fs http://127.0.0.1:5173/api/health >/dev/null; then
     CASEFILE_DISPOSABLE_SMOKE=yes node tests/case-context.smoke.mjs
     CASEFILE_DISPOSABLE_SMOKE=yes CASEFILE_SMOKE_EVIDENCE_DIR="$tmp/evidence" node tests/evidence-integrity.smoke.mjs
+    CASEFILE_DISPOSABLE_SMOKE=yes node tests/evidence-upload.smoke.mjs
     exit
   fi
   sleep 1
