@@ -33,9 +33,14 @@ fp=$!
 for _ in {1..30}; do
   if ! kill -0 "$bp" "$fp" 2>/dev/null; then cat "$tmp/api.log" "$tmp/ui.log"; exit 1; fi
   if curl -fs http://127.0.0.1:8000/api/health >/dev/null && curl -fs http://127.0.0.1:5173/api/health >/dev/null; then
+    if [ "${CASEFILE_HIGH_ZOOM_ONLY:-}" = "yes" ]; then
+      CASEFILE_DISPOSABLE_SMOKE=yes node tests/high-zoom.smoke.mjs
+      exit
+    fi
     CASEFILE_DISPOSABLE_SMOKE=yes node tests/case-context.smoke.mjs
     CASEFILE_DISPOSABLE_SMOKE=yes CASEFILE_SMOKE_EVIDENCE_DIR="$tmp/evidence" node tests/evidence-integrity.smoke.mjs
     CASEFILE_DISPOSABLE_SMOKE=yes node tests/evidence-upload.smoke.mjs
+    CASEFILE_DISPOSABLE_SMOKE=yes node tests/high-zoom.smoke.mjs
     exit
   fi
   sleep 1

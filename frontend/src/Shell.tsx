@@ -29,7 +29,7 @@ export function Shell() {
   // Keyboard shortcuts from the design brief: N, /, ⌘K, G then I.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog.evidence-sheet[open]')) { pendingG.current = false; return }
+      if (document.querySelector('dialog[open]')) { pendingG.current = false; return }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         searchRef.current?.focus()

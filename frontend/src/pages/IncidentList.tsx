@@ -79,22 +79,24 @@ export function IncidentList() {
             {filtered ? 'No incidents match these filters.' : 'No incidents yet.'}
           </div>
         ) : (
-          <table className="table">
-            <thead><tr><th>Sev</th><th>Ref</th><th>Title</th><th>Status</th><th>Commander</th><th>Age</th><th>Updated</th></tr></thead>
-            <tbody>
-              {data?.map((i) => (
-                <tr key={i.id} onClick={() => navigate(`/incidents/${i.id}`)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && navigate(`/incidents/${i.id}`)}>
-                  <td><SeverityPill severity={i.severity} /></td>
-                  <td className="mono secondary">{i.reference}</td>
-                  <td className="title">{i.title}</td>
-                  <td><StatusPill status={i.status} /></td>
-                  <td><Person name={i.commander} /></td>
-                  <td className="mono secondary">{duration(i.detected_at, i.resolved_at ?? new Date())}</td>
-                  <td className="muted">{ago(i.last_event_at ?? i.updated_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="queue-table-scroll" tabIndex={0} role="region" aria-label="Incident queue">
+            <table className="table">
+              <thead><tr><th>Sev</th><th>Ref</th><th>Title</th><th>Status</th><th>Commander</th><th>Age</th><th>Updated</th></tr></thead>
+              <tbody>
+                {data?.map((i) => (
+                  <tr key={i.id} onClick={() => navigate(`/incidents/${i.id}`)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && navigate(`/incidents/${i.id}`)}>
+                    <td><SeverityPill severity={i.severity} /></td>
+                    <td className="mono secondary">{i.reference}</td>
+                    <td className="title">{i.title}</td>
+                    <td><StatusPill status={i.status} /></td>
+                    <td><Person name={i.commander} /></td>
+                    <td className="mono secondary">{duration(i.detected_at, i.resolved_at ?? new Date())}</td>
+                    <td className="muted">{ago(i.last_event_at ?? i.updated_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>

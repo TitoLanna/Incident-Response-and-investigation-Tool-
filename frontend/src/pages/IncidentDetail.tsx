@@ -67,6 +67,7 @@ function IncidentWorkspace({ id }: { id: number }) {
   const [toast, setToast] = useState<string | null>(null)
   const composerRef = useRef<HTMLInputElement>(null)
   const addEvidenceRef = useRef<HTMLButtonElement>(null)
+  const statusTrigger = useRef<HTMLButtonElement>(null)
 
   const load = useCallback(async () => {
     try {
@@ -86,7 +87,7 @@ function IncidentWorkspace({ id }: { id: number }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (!sheet && e.key === 'e' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) && !e.metaKey && !e.ctrlKey) {
+      if (!sheet && !document.querySelector('dialog[open]') && e.key === 'e' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) && !e.metaKey && !e.ctrlKey) {
         e.preventDefault(); setTab('timeline'); setTimeout(() => composerRef.current?.focus(), 0)
       }
     }
@@ -116,7 +117,7 @@ function IncidentWorkspace({ id }: { id: number }) {
       <section className="card inc-header">
         <span className="inc-stripe" style={cssVar('--c', sevColor(incident.severity))} />
         <div className="inc-header-body">
-          <div className="row">
+          <div className="row incident-heading">
             <SeverityPill severity={incident.severity} />
             <span className="mono secondary">{incident.reference}</span>
             <input
@@ -128,20 +129,24 @@ function IncidentWorkspace({ id }: { id: number }) {
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             />
             <button className="btn" onClick={() => { setTab('timeline'); composerRef.current?.focus() }} title="Shortcut: E">Add event</button>
-            <div className="menu">
-              <button className="btn primary" onClick={() => setStatusMenu((o) => !o)} disabled={!TRANSITIONS[incident.status].length} aria-expanded={statusMenu}>Update status</button>
+            <div className="menu status-menu" onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setStatusMenu(false)
+            }} onKeyDown={(e) => {
+              if (e.key === 'Escape' && statusMenu) { e.stopPropagation(); setStatusMenu(false); statusTrigger.current?.focus() }
+            }}>
+              <button ref={statusTrigger} className="btn primary" onClick={() => setStatusMenu((o) => !o)} disabled={!TRANSITIONS[incident.status].length} aria-expanded={statusMenu}>Update status</button>
               {statusMenu && (
-                <div className="menu-pop" style={{ left: 'auto', right: 0 }} onMouseLeave={() => setStatusMenu(false)}>
+                <div className="menu-pop status-options">
                   {TRANSITIONS[incident.status].map((s) => (
-                    <label key={s} onClick={() => { setStatusMenu(false); void patch({ status: s, actor: ME }) }}>
+                    <button type="button" className="status-option" key={s} onClick={() => { setStatusMenu(false); statusTrigger.current?.focus(); void patch({ status: s, actor: ME }) }}>
                       <StatusPill status={s} />
-                    </label>
+                    </button>
                   ))}
                 </div>
               )}
             </div>
           </div>
-          <div className="row" style={{ gap: 24 }}>
+          <div className="row incident-meta" style={{ gap: 24 }}>
             <Stepper status={incident.status} />
             <span className="grow" />
             <span className="person"><span className="muted">Commander</span><Avatar name={incident.commander} /><span style={{ color: 'var(--text)', fontWeight: 500 }}>{incident.commander}</span></span>
@@ -189,21 +194,22 @@ function IncidentWorkspace({ id }: { id: number }) {
             <section className="card">
               <div className="card-head"><h3>Evidence</h3><span className="muted" style={{ fontSize: 12 }}>Append-only — items can be superseded, never deleted</span><button ref={addEvidenceRef} className="btn sm" onClick={() => setSheet(true)}>Add evidence</button></div>
               <p className="context-note secondary">Verification compares the stored file with its recorded hash. It does not establish collection identity or authenticity. Results reflect this view only.</p>
+              <p className="table-scroll-hint secondary">Scroll the evidence table horizontally to see all fields and actions.</p>
               <div className="evidence-table-scroll" tabIndex={0} role="region" aria-label="Evidence records">
-              <table className="table evidence-table">
+              <table className="table evidence-table" role="table">
                 <colgroup><col style={{ width: '19%' }} /><col style={{ width: '8%' }} /><col style={{ width: '13%' }} /><col style={{ width: '20%' }} /><col style={{ width: '13%' }} /><col style={{ width: '15%' }} /><col style={{ width: '12%' }} /></colgroup>
-                <thead><tr><th>Name</th><th>Kind</th><th>Source</th><th>SHA-256 / integrity</th><th>Collected by</th><th>Collected at</th><th /></tr></thead>
-                <tbody>
+                <thead role="rowgroup"><tr role="row"><th role="columnheader">Name</th><th role="columnheader">Kind</th><th role="columnheader">Source</th><th role="columnheader">SHA-256 / integrity</th><th role="columnheader">Collected by</th><th role="columnheader">Collected at</th><th role="columnheader">Actions</th></tr></thead>
+                <tbody role="rowgroup">
                   {evidence.map((ev) => (
-                    <tr key={ev.id} className={ev.superseded ? 'superseded' : ''} style={{ cursor: 'default' }} title={ev.notes || undefined}>
-                      <td className="mono" style={{ color: 'var(--text)' }}><span>{ev.name}</span>{ev.superseded && <span className="muted"> (superseded)</span>}
+                    <tr key={ev.id} role="row" className={ev.superseded ? 'superseded' : ''} style={{ cursor: 'default' }} title={ev.notes || undefined}>
+                      <td role="cell" className="mono" style={{ color: 'var(--text)' }}><span>{ev.name}</span>{ev.superseded && <span className="muted"> (superseded)</span>}
                         {ev.has_file && ev.size_bytes !== null && <div className="evidence-file-size secondary">{fileSize(ev.size_bytes)} · Stored file</div>}</td>
-                      <td><span className="chip">{ev.kind}</span></td>
-                      <td className="secondary">{ev.source || '—'}</td>
-                      <td><div className="evidence-hash-cell"><Hash value={ev.sha256} /><EvidenceIntegrity key={`${id}:${ev.id}:${ev.sha256}`} evidence={ev} /></div></td>
-                      <td className="secondary">{ev.collected_by}</td>
-                      <td className="mono secondary" title={localTitle(ev.collected_at)}>{utcDateTime(ev.collected_at)}</td>
-                      <td>
+                      <td role="cell"><span className="evidence-cell-label" aria-hidden="true">Kind</span><span className="chip">{ev.kind}</span></td>
+                      <td role="cell" className="secondary"><span className="evidence-cell-label" aria-hidden="true">Source</span>{ev.source || '—'}</td>
+                      <td role="cell"><span className="evidence-cell-label" aria-hidden="true">SHA-256 / integrity</span><div className="evidence-hash-cell"><Hash value={ev.sha256} /><EvidenceIntegrity key={`${id}:${ev.id}:${ev.sha256}`} evidence={ev} /></div></td>
+                      <td role="cell" className="secondary"><span className="evidence-cell-label" aria-hidden="true">Collected by</span>{ev.collected_by}</td>
+                      <td role="cell" className="mono secondary" title={localTitle(ev.collected_at)}><span className="evidence-cell-label" aria-hidden="true">Collected at</span>{utcDateTime(ev.collected_at)}</td>
+                      <td role="cell">
                         {!ev.superseded && (
                           <button className="btn ghost sm" onClick={async () => {
                             if (!window.confirm(`Mark ${ev.name} as superseded? It stays in the record.`)) return
@@ -242,7 +248,7 @@ function IncidentWorkspace({ id }: { id: number }) {
           )}
         </div>
 
-        <aside style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <aside className="case-facts" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <section className="card facts">
             <h3 style={{ margin: 0, fontSize: 14 }}>Key facts</h3>
             <div className="fact"><span>Severity</span>
@@ -397,9 +403,9 @@ function TasksTab({ tasks, onChange, incidentId }: { tasks: Task[]; onChange: ()
         <div key={label} className="task-group">
           <h4 className="label">{label}</h4>
           {list.map((t) => (
-            <div key={t.id} style={{ display: 'flex', alignItems: 'center' }}>
+            <div key={t.id} className="case-task-item">
               <div className="grow"><TaskItem task={t} showRef={false} onToggle={async () => { await api.updateTask(t.id, { status: t.status === 'done' ? 'todo' : 'done' }); await onChange() }} /></div>
-              <div style={{ padding: '0 16px', borderTop: '1px solid var(--border)', alignSelf: 'stretch', display: 'flex', alignItems: 'center' }}><Person name={t.assignee} /></div>
+              <div className="case-task-assignee" style={{ padding: '0 16px', borderTop: '1px solid var(--border)', alignSelf: 'stretch', display: 'flex', alignItems: 'center' }}><Person name={t.assignee} /></div>
             </div>
           ))}
         </div>

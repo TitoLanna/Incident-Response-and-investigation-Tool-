@@ -69,21 +69,23 @@ export function Dashboard() {
           {data && data.active_incidents.length === 0 ? (
             <div className="empty">No active incidents.</div>
           ) : (
-            <table className="table roomy">
-              <thead><tr><th>Sev</th><th>Ref</th><th>Title</th><th>Status</th><th>Commander</th><th>Age</th></tr></thead>
-              <tbody>
-                {data?.active_incidents.map((i) => (
-                  <tr key={i.id} onClick={() => navigate(`/incidents/${i.id}`)}>
-                    <td><SeverityPill severity={i.severity} /></td>
-                    <td className="mono secondary">{i.reference}</td>
-                    <td className="title">{i.title}</td>
-                    <td><StatusPill status={i.status} /></td>
-                    <td><Person name={i.commander} /></td>
-                    <td className="mono secondary">{duration(i.detected_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="queue-table-scroll" tabIndex={0} role="region" aria-label="Active incidents">
+              <table className="table roomy">
+                <thead><tr><th>Sev</th><th>Ref</th><th>Title</th><th>Status</th><th>Commander</th><th>Age</th></tr></thead>
+                <tbody>
+                  {data?.active_incidents.map((i) => (
+                    <tr key={i.id} onClick={() => navigate(`/incidents/${i.id}`)}>
+                      <td><SeverityPill severity={i.severity} /></td>
+                      <td className="mono secondary">{i.reference}</td>
+                      <td className="title">{i.title}</td>
+                      <td><StatusPill status={i.status} /></td>
+                      <td><Person name={i.commander} /></td>
+                      <td className="mono secondary">{duration(i.detected_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
         <section className="card">

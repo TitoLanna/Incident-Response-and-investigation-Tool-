@@ -18,16 +18,21 @@ export function DeclareModal({ onClose, onCreated }: { onClose: () => void; onCr
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const titleRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const submitting = useRef(false)
 
   useEffect(() => {
+    const dialog = dialogRef.current
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    dialog?.showModal()
     titleRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    return () => { dialog?.close(); trigger?.focus() }
+  }, [])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (submitting.current) return
+    submitting.current = true
     setBusy(true)
     setError(null)
     try {
@@ -41,13 +46,16 @@ export function DeclareModal({ onClose, onCreated }: { onClose: () => void; onCr
       onCreated(inc.id)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+      submitting.current = false
       setBusy(false)
     }
   }
 
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="modal" onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="declare-title">
+    <dialog ref={dialogRef} className="modal declare-dialog" aria-labelledby="declare-title"
+      onCancel={(e) => { e.preventDefault(); if (!submitting.current) onClose() }}
+      onKeyDown={(e) => e.stopPropagation()}>
+      <form onSubmit={submit}>
         <div className="modal-head">
           <h2 id="declare-title">Declare incident</h2>
           <p>Opens a new incident with you as commander unless you choose someone else.</p>
@@ -85,12 +93,12 @@ export function DeclareModal({ onClose, onCreated }: { onClose: () => void; onCr
         </div>
         <div className="modal-foot">
           <span className="muted grow" style={{ fontSize: 12 }}>Esc to cancel</span>
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
           <button type="submit" className="btn primary" disabled={busy || title.trim().length < 3}>
             {busy ? 'Declaring…' : 'Declare incident'}
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   )
 }
