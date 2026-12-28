@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Casefile Preview",
+    "slug": "casefile-mobile-preview",
+    "scheme": "casefile-preview",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "ios": { "bundleIdentifier": "com.titolanna.casefile.preview", "supportsTablet": true },
+    "android": { "package": "com.titolanna.casefile.preview" },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router", ["expo-image-picker", {
+      "photosPermission": false,
+      "microphonePermission": false,
+      "cameraPermission": "Allow Casefile Preview to capture synthetic investigation evidence."
+    }]]
+  }
+}
